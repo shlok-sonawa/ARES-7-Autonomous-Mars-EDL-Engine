@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARESDROP 3D // GLOBAL MARS TRN ENGINE</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #03050a;
+      color: #f3f4f6;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    #labels-layer { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+
+    .orbit-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(2, 6, 23, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+    .orbit-tag.meo { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); }
+    .orbit-tag.geo { color: #fdba74; border-color: rgba(251, 146, 60, 0.45); }
+    .orbit-tag.mars { color: #fda4af; border-color: rgba(251, 113, 133, 0.55); }
+    .orbit-tag.craft {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.75);
+      background: rgba(2, 6, 23, 0.92);
+      font-size: 10px;
+    }
+
+    /* TOP BAR */
+    .top-bar {
+      position: fixed; top: 12px; left: 14px; right: 14px; z-index: 12;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .panel-glass {
+      pointer-events: auto;
+      background: rgba(13, 11, 10, 0.89);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(249, 115, 22, 0.30);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+    }
+    .brand-row { display: flex; align-items: center; gap: 8px; }
+    .dot-orange { width: 10px; height: 10px; border-radius: 50%; background: #f97316; box-shadow: 0 0 8px #f97316; }
+    .brand-title { font-size: 13px; font-weight: 800; letter-spacing: 0.9px; color: #fb923c; }
+    .brand-sub { font-size: 9.5px; color: #cbd5e1; margin-top: 2px; }
+    .brand-sub.streaming { color: #38bdf8; font-weight: 700; }
+
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .badge-btn {
+      pointer-events: auto;
+      background: rgba(14, 11, 10, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0; font-size: 10px; font-weight: 700;
+      padding: 6px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .status-pill {
+      pointer-events: auto;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34d399; font-size: 10.5px; font-weight: 800;
+      padding: 6px 12px; border-radius: 8px; letter-spacing: 0.6px;
+    }
+
+    /* LEFT PANEL */
+    .left-panel {
+      position: fixed; top: 68px; left: 14px; width: 312px; z-index: 12;
+      max-height: calc(100vh - 82px); overflow-y: auto;
+    }
+    .phase-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .phase-btn {
+      padding: 7px 4px; border-radius: 6px; font-size: 9.5px; font-weight: 800;
+      background: #1c1917; color: #9ca3af;
+      border: 1px solid rgba(120, 113, 108, 0.4); cursor: pointer;
+    }
+    .phase-btn.active {
+      background: rgba(249, 115, 22, 0.24);
+      border-color: #f97316; color: #fdba74;
+    }
+
+    .sec-title {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.9px;
+      color: #9ca3af; text-transform: uppercase; margin: 9px 0 6px;
+    }
+    select, input[type="number"] {
+      width: 100%; padding: 7px 9px; border-radius: 6px; font-size: 11px;
+      background: #1c1917; color: #f8fafc;
+      border: 1px solid rgba(249, 115, 22, 0.45);
+      outline: none;
+    }
+    select { cursor: pointer; }
+
+    .coord-row {
+      display: grid; grid-template-columns: 1fr 1fr 46px; gap: 6px; margin-top: 6px;
+    }
+    .btn-go {
+      border-radius: 6px; font-size: 11px; font-weight: 800;
+      background: rgba(56, 189, 248, 0.20); color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.55); cursor: pointer;
+    }
+    .btn-go:hover { background: rgba(56, 189, 248, 0.35); }
+
+    .cam-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .btn-dark {
+      padding: 6px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+      background: #1c1917; color: #d6d3d1;
+      border: 1px solid rgba(120, 113, 108, 0.4); cursor: pointer;
+    }
+    .btn-dark.active {
+      background: rgba(249, 115, 22, 0.24);
+      border-color: #f97316; color: #fdba74;
+    }
+    .btn-dark.active-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8; color: #7dd3fc;
+    }
+
+    .btn-demo {
+      width: 100%; padding: 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
+      background: rgba(14, 116, 144, 0.22); color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.45); cursor: pointer;
+    }
+    .btn-demo:hover { background: rgba(14, 116, 144, 0.35); }
+
+    .btn-scan {
+      width: 100%; padding: 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
+      background: rgba(16, 185, 129, 0.22); color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.55); cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-scan:hover { background: rgba(16, 185, 129, 0.36); }
+
+    .lz-list {
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: 108px; overflow-y: auto; padding-right: 2px;
+    }
+    .lz-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 9px; border-radius: 6px; font-size: 10.5px;
+      background: rgba(28, 25, 23, 0.9);
+      border: 1px solid rgba(120, 113, 108, 0.35);
+      cursor: pointer;
+    }
+    .lz-item:hover, .lz-item.selected {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.16);
+    }
+    .lz-name { font-weight: 700; color: #f3f4f6; }
+    .lz-meta { font-weight: 700; color: #34d399; font-variant-numeric: tabular-nums; }
+
+    .check-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: #e5e7eb; margin-bottom: 5px;
+    }
+    input[type="checkbox"] { accent-color: #38bdf8; width: 14px; height: 14px; cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: #f97316; cursor: pointer; margin-top: 2px; margin-bottom: 6px; }
+
+    .btn-launch {
+      width: 100%; padding: 10px; border-radius: 7px; border: none;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.7px;
+      background: linear-gradient(135deg, #ea580c, #dc2626);
+      color: #ffffff; cursor: pointer; margin-top: 8px;
+      box-shadow: 0 4px 16px rgba(234, 88, 12, 0.4);
+    }
+    .btn-launch:hover { filter: brightness(1.08); }
+
+    /* RIGHT PANEL */
+    .right-panel {
+      position: fixed; top: 68px; right: 14px; width: 308px; z-index: 12;
+      max-height: calc(100vh - 82px); overflow-y: auto;
+    }
+    .rev-banner {
+      background: rgba(249, 115, 22, 0.14);
+      border: 1px solid rgba(249, 115, 22, 0.40);
+      border-radius: 8px; padding: 7px 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px;
+    }
+    .rev-banner span { font-size: 10px; color: #cbd5e1; font-weight: 700; }
+    .rev-banner strong { font-size: 14px; color: #fb923c; font-variant-numeric: tabular-nums; }
+
+    .kv-row {
+      display: flex; justify-content: space-between; font-size: 10.5px;
+      padding: 3px 0; border-bottom: 1px solid rgba(68, 64, 60, 0.35);
+    }
+    .kv-row span { color: #a8a29e; }
+    .kv-row strong { color: #34d399; font-variant-numeric: tabular-nums; }
+    .kv-row strong.warn { color: #fb923c; }
+
+    .telem-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 5px;
+    }
+    .t-box {
+      background: rgba(24, 21, 19, 0.92);
+      border: 1px solid rgba(68, 64, 60, 0.5);
+      border-radius: 6px; padding: 6px 7px;
+    }
+    .t-box span { display: block; font-size: 8px; color: #9ca3af; font-weight: 700; }
+    .t-box strong { font-size: 11px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+
+    /* MINERAL SPECTROMETER BARS */
+    .mineral-box {
+      background: rgba(20, 18, 16, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 7px; padding: 7px 9px; margin-top: 4px;
+    }
+    .min-header {
+      display: flex; justify-content: space-between; font-size: 9.5px;
+      color: #7dd3fc; font-weight: 700; margin-bottom: 5px;
+    }
+    .min-bar-row { margin-bottom: 4px; }
+    .min-bar-top {
+      display: flex; justify-content: space-between; font-size: 9.5px; color: #e5e7eb; margin-bottom: 2px;
+    }
+    .min-track {
+      width: 100%; height: 5px; background: #292524; border-radius: 3px; overflow: hidden;
+    }
+    .min-fill { height: 100%; border-radius: 3px; transition: width 0.25s ease; }
+
+    .sample-log {
+      margin-top: 5px; max-height: 76px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .sample-entry {
+      font-size: 9px; padding: 4px 6px; border-radius: 4px;
+      background: rgba(16, 185, 129, 0.12);
+      border-left: 2px solid #34d399; color: #d1fae5;
+    }
+
+    .curve-legend { font-size: 8.5px; color: #9ca3af; margin-top: 2px; }
+    #curve-canvas {
+      width: 100%; height: 56px; background: #0c0a09;
+      border: 1px solid rgba(68, 64, 60, 0.6); border-radius: 6px;
+      margin-top: 4px; display: block;
+    }
+
+    .verdict-box {
+      margin-top: 7px; padding: 7px 9px; border-radius: 6px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      font-size: 10px; line-height: 1.4; color: #d1fae5;
+    }
+    .verdict-box strong { color: #34d399; }
+
+    .heatmap-legend {
+      display: none;
+      margin-top: 6px; padding: 5px 8px; border-radius: 6px;
+      background: rgba(24, 21, 19, 0.9);
+      border: 1px solid rgba(120, 113, 108, 0.4);
+      font-size: 9.5px; justify-content: space-between;
+    }
+
+    .bottom-bar {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 12; background: rgba(14, 11, 10, 0.88);
+      border: 1px solid rgba(120, 113, 108, 0.35);
+      border-radius: 8px; padding: 5px 14px;
+      font-size: 10px; color: #d6d3d1; white-space: nowrap;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer">
+    <div id="lbl-leo" class="orbit-tag">LEO PARKING (400 km)</div>
+    <div id="lbl-meo" class="orbit-tag meo">MEO NAV RING (20,200 km)</div>
+    <div id="lbl-geo" class="orbit-tag geo">GEO CLARKE BELT (35,786 km)</div>
+    <div id="lbl-craft" class="orbit-tag craft">LVM-01 UPPER STAGE [ROVER ENCLOSED]</div>
+
+    <div id="lbl-mars-moi" class="orbit-tag mars" style="display:none;">MARS CAPTURE ORBIT (400 km)</div>
+    <div id="lbl-mars-entry" class="orbit-tag geo" style="display:none;">ENTRY INTERFACE (125 km)</div>
+    <div id="lbl-mars-craft" class="orbit-tag craft" style="display:none;">ARES ORBITER [MARS CAPTURED]</div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="panel-glass">
+      <div class="brand-row">
+        <div class="dot-orange"></div>
+        <div class="brand-title">ARESDROP 3D // GLOBAL MARS TRN ENGINE</div>
+      </div>
+      <div class="brand-sub" id="region-subtitle">Stage 1: Earth Orbit Revolutions → Stage 2: Mars Orbital Insertion &amp; Rotation → Stage 3: NASA DEM Safe Spot EDL</div>
+    </div>
+    <div class="top-right">
+      <button class="badge-btn" id="btn-warp">SPEED: 1x</button>
+      <div class="status-pill" id="top-status">STAGE 1: EARTH ORBIT REVOLUTIONS</div>
+    </div>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div class="panel-glass left-panel">
+    <div class="phase-tabs">
+      <button class="phase-btn active" id="tab-earth">1. EARTH ORBIT</button>
+      <button class="phase-btn" id="tab-mars-orbit">2. MARS ORBIT</button>
+      <button class="phase-btn" id="tab-mars-land">3. SAFE LANDING</button>
+    </div>
+
+    <!-- STAGE 1: EARTH ORBIT CONTROLS -->
+    <div id="panel-earth">
+      <div class="sec-title">EARTH ORBIT-RAISING &amp; TMI</div>
+      <div class="check-row" style="margin-bottom:2px;">
+        <span>Initial LEO Parking Altitude</span>
+        <strong id="val-alt" style="color:#fb923c;">400 km</strong>
+      </div>
+      <input type="range" id="inp-alt" min="200" max="1000" step="20" value="400" />
+
+      <div class="check-row" style="margin-bottom:2px;">
+        <span>Orbit-Raising Revolutions</span>
+        <strong id="val-revs" style="color:#fb923c;">3 Orbits</strong>
+      </div>
+      <input type="range" id="inp-revs" min="2" max="5" step="1" value="3" />
+
+      <div class="check-row">
+        <span>Hold in Earth Orbit (Keep Revolving)</span>
+        <input type="checkbox" id="chk-hold-earth" />
+      </div>
+
+      <div class="cam-row">
+        <button class="btn-dark" id="btn-apogee-burn">+1 Apogee Burn</button>
+        <button class="btn-dark" id="btn-tmi-now">Execute TMI Now</button>
+      </div>
+      <button class="btn-launch" id="btn-jump-mars-orbit">TRANSFER TO MARS CAPTURE ORBIT →</button>
+    </div>
+
+    <!-- STAGE 2: MARS ORBIT ROTATION CONTROLS -->
+    <div id="panel-mars-orbit" style="display:none;">
+      <div class="sec-title">MARS ORBITAL INSERTION (MOI) &amp; ROTATION</div>
+      <div class="check-row" style="margin-bottom:2px;">
+        <span>Mars Capture Altitude</span>
+        <strong id="val-mars-alt" style="color:#fb923c;">400 km</strong>
+      </div>
+      <input type="range" id="inp-mars-alt" min="250" max="800" step="25" value="400" />
+
+      <div class="check-row">
+        <span>Hold in Mars Orbit (Keep Revolving)</span>
+        <input type="checkbox" id="chk-hold-mars" />
+      </div>
+
+      <div class="check-row">
+        <span>Proceed to Site Selection After 2 Revs</span>
+        <input type="checkbox" id="chk-auto-deorbit" checked />
+      </div>
+
+      <button class="btn-launch" id="btn-deorbit-now">OPEN MARS TERRAIN &amp; CHOOSE LANDING SITE →</button>
+    </div>
+
+    <!-- STAGE 3: MARS SAFE LANDING CONTROLS -->
+    <div id="panel-mars-land" style="display:none;">
+      <div class="sec-title">1. PLANETARY MARS LANDING SECTOR</div>
+      <select id="sector-select">
+        <option value="jezero">Jezero Crater (HiRISE 2m Ultra-Res)</option>
+        <option value="olympus">Olympus Mons Caldera (+21.9 km MOLA)</option>
+        <option value="valles">Valles Marineris Canyon (-7.0 km MOLA)</option>
+        <option value="gale">Gale Crater — Mt. Sharp (MOLA 463m)</option>
+        <option value="hellas">Hellas Planitia Basin (MOLA 463m)</option>
+      </select>
+
+      <div class="coord-row">
+        <input type="number" id="inp-lat" step="0.01" value="18.38" title="Latitude (°N/S)" />
+        <input type="number" id="inp-lon" step="0.01" value="77.58" title="Longitude (°E)" />
+        <button class="btn-go" id="btn-coord-go">Go</button>
+      </div>
+
+      <div class="sec-title">2. SENSOR &amp; CAMERA VIEWS</div>
+      <div class="cam-row">
+        <button class="btn-dark active" id="btn-relief-view">NASA Surface Relief</button>
+        <button class="btn-dark" id="btn-heatmap-view">AI Hazard Heatmap</button>
+      </div>
+      <div class="heatmap-legend" id="heatmap-legend">
+        <span style="color:#34d399;">■ Safe (&lt;5°)</span>
+        <span style="color:#facc15;">■ Caution (5–10°)</span>
+        <span style="color:#f87171;">■ Hazard (&gt;10°)</span>
+      </div>
+
+      <div class="cam-row">
+        <button class="btn-dark active-cyan" id="btn-orbit-cam">Free Orbit Cam</button>
+        <button class="btn-dark" id="btn-chase-cam">Lander Chase Cam</button>
+      </div>
+
+      <div class="sec-title">3. JUDGE 1-CLICK SCENARIO &amp; ROVER SCAN</div>
+      <button class="btn-demo" id="btn-auto-demo">⚡ AUTO-DEMO: SKY CRANE EDL SEQUENCE</button>
+      <button class="btn-scan" id="btn-scan-mineral">🔬 SCAN &amp; LOG MINERAL AT TARGET / ROVER [E]</button>
+
+      <div class="sec-title">4. AI SAFE LANDING ZONES (SLOPE &lt; 10°)</div>
+      <div class="lz-list" id="lz-list"></div>
+
+      <div class="sec-title">5. TRN AUTONOMY &amp; ATMOSPHERE</div>
+      <div class="check-row">
+        <span>Autonomous LiDAR Hazard Divert</span>
+        <input type="checkbox" id="chk-trn" checked />
+      </div>
+      <div class="check-row" style="margin-bottom:2px;">
+        <span>Martian Crosswind Shear</span>
+        <strong id="wind-val" style="color:#fb923c;">6.5 m/s</strong>
+      </div>
+      <input type="range" id="inp-wind" min="0" max="20" step="0.5" value="6.5" />
+
+      <button class="btn-launch" id="btn-launch">INITIATE POWERED DESCENT</button>
+      <button class="btn-dark" id="btn-reset-mars" style="width:100%; margin-top:6px;">↻ SELECT NEW LANDING SITE ON TERRAIN</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-glass right-panel">
+    <div class="rev-banner">
+      <div>
+        <span id="rev-label">EARTH ORBIT REVOLUTIONS</span>
+        <div style="font-size:9px; color:#9ca3af;" id="rev-sub">LEO PARKING ORBIT</div>
+      </div>
+      <strong id="rev-count">REV 1</strong>
+    </div>
+
+    <div class="sec-title">SITE ENGINEERING &amp; HAZARD PHYSICS</div>
+    <div class="kv-row"><span>Target Slope (Max 10.0°):</span><strong id="eng-slope">0.7°</strong></div>
+    <div class="kv-row"><span>Tip-Over / Crater Risk:</span><strong id="eng-risk">LOW (FLAT)</strong></div>
+    <div class="kv-row"><span>Est. Delta-V / Fuel Burn:</span><strong id="eng-dv" class="warn">3,610 m/s</strong></div>
+    <div class="kv-row" style="border:none;"><span>TRN Guidance Verdict:</span><strong id="eng-verdict">ORBITING EARTH</strong></div>
+
+    <div class="sec-title">LIVE EDL FLIGHT TELEMETRY</div>
+    <div class="telem-grid">
+      <div class="t-box"><span>ALTITUDE AGL</span><strong id="tel-alt">400.0 km</strong></div>
+      <div class="t-box"><span>VELOCITY</span><strong id="tel-vel">7.67 km/s</strong></div>
+      <div class="t-box"><span>THROTTLE</span><strong id="tel-thr">0 %</strong></div>
+      <div class="t-box"><span>HYDRAZINE</span><strong id="tel-fuel">390.0 kg</strong></div>
+      <div class="t-box"><span>PITCH / ROLL</span><strong id="tel-att">0.0° / 0.0°</strong></div>
+      <div class="t-box"><span>SAFETY SCORE</span><strong id="tel-score" style="color:#34d399;">96 %</strong></div>
+    </div>
+
+    <!-- LIVE PIXL / SUPERCAM MINERAL SPECTROMETER -->
+    <div class="sec-title">PIXL / SUPERCAM LIVE MINERAL SCANNER</div>
+    <div class="mineral-box">
+      <div class="min-header">
+        <span id="min-coords">POS: (0.0m, 0.0m)</span>
+        <span id="min-water">H₂O ICE: 3.8%</span>
+      </div>
+      <div id="mineral-bars"></div>
+      <div class="sample-log" id="sample-log"></div>
+    </div>
+
+    <div class="sec-title" style="margin-bottom:1px;">LIVE DESCENT ALTITUDE VS. VELOCITY CURVE</div>
+    <div class="curve-legend"><span style="color:#38bdf8;">Blue: Alt (AGL)</span> | <span style="color:#fb923c;">Orange: Speed</span></div>
+    <canvas id="curve-canvas" width="276" height="56"></canvas>
+
+    <div class="verdict-box" id="verdict-box">
+      <strong>STAGE 1 ACTIVE:</strong> Spacecraft revolving around Earth. After TMI burn, it enters Mars Orbit &amp; lets you pick your exact Safe Landing Spot on Mars terrain.
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="bottom-bar" id="bottom-hint">
+    Click any Green Safe Zone or click anywhere on Mars Terrain to lock target → Click "INITIATE POWERED DESCENT" → Drive Rover (W/A/S/D) &amp; Scan [E]
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 3500);
+    camera.position.set(0.4, 2.2, 4.1);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    const sunDir = new THREE.Vector3(0.75, 0.82, 0.55).normalize();
+    const sunLight = new THREE.DirectionalLight(0xfff7eb, 2.5);
+    sunLight.position.copy(sunDir).multiplyScalar(140);
+    const hemiLight = new THREE.HemisphereLight(0xffedd5, 0x6b3a24, 1.15);
+    scene.add(sunLight, hemiLight);
+
+    // Starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(4500 * 3);
+    for (let i = 0; i < starPos.length; i++) starPos[i] = (Math.random() - 0.5) * 3000;
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 1.1 })));
+
+    const earthGroup = new THREE.Group();
+    const marsOrbitGroup = new THREE.Group();
+    const marsLandGroup = new THREE.Group();
+    scene.add(earthGroup, marsOrbitGroup, marsLandGroup);
+    marsOrbitGroup.visible = false;
+    marsLandGroup.visible = false;
+
+    function loadSmartTex(paths, srgb = true) {
+      const tex = new THREE.Texture();
+      if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+      let i = 0;
+      function next() {
+        if (i >= paths.length) return;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { tex.image = img; tex.needsUpdate = true; };
+        img.onerror = () => { i++; next(); };
+        img.src = paths[i];
+      }
+      next();
+      return tex;
+    }
+
+    function createEllipticalRing(perigeeR, apogeeR, color, opacity = 0.75) {
+      const a = (perigeeR + apogeeR) * 0.5;
+      const c = a - perigeeR;
+      const b = Math.sqrt(Math.max(0.01, a * a - c * c));
+      const pts = [];
+      for (let i = 0; i <= 200; i++) {
+        const theta = (i / 200) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(theta) * a - c, 0, Math.sin(theta) * b));
+      }
+      return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+    }
+
+    // =========================================================================
+    // AEROSPACE-GRADE MULTI-STAGE SPACECRAFT (NO CARTOONISH MISSILE)
+    // =========================================================================
+    function createOrbiterMesh() {
+      const spacecraft = new THREE.Group();
+
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.28 });
+      const darkAlloyMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, metalness: 0.85, roughness: 0.35 });
+      const goldKaptonMat = new THREE.MeshStandardMaterial({ color: 0xd9821e, metalness: 0.9, roughness: 0.22 });
+      const heatShieldMat = new THREE.MeshStandardMaterial({ color: 0x5c3624, metalness: 0.35, roughness: 0.72 });
+      const whiteTpsMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.2, roughness: 0.42 });
+
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.14, 32), hullMat);
+      tank.position.y = -0.02;
+      spacecraft.add(tank);
+
+      for (let r = -0.07; r <= 0.04; r += 0.036) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.0295, 0.0022, 10, 32), darkAlloyMat);
+        rib.rotation.x = Math.PI / 2;
+        rib.position.y = r;
+        spacecraft.add(rib);
+      }
+
+      for (let f = 0; f < 2; f++) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.135, 10), darkAlloyMat);
+        pipe.position.set(f === 0 ? 0.031 : -0.031, -0.02, 0);
+        spacecraft.add(pipe);
+      }
+
+      const avionicsBus = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.029, 0.036, 24), goldKaptonMat);
+      avionicsBus.position.y = 0.068;
+      spacecraft.add(avionicsBus);
+
+      for (let q = 0; q < 4; q++) {
+        const ang = (q * Math.PI) / 2;
+        const rcsPod = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.016, 0.012), darkAlloyMat);
+        rcsPod.position.set(Math.cos(ang) * 0.034, 0.068, Math.sin(ang) * 0.034);
+        spacecraft.add(rcsPod);
+      }
+
+      const dishStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.024, 8), darkAlloyMat);
+      dishStem.position.set(0.038, 0.072, 0);
+      dishStem.rotation.z = -Math.PI / 3;
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.35), whiteTpsMat);
+      dish.position.set(0.048, 0.078, 0);
+      dish.rotation.z = -Math.PI / 2.2;
+      spacecraft.add(dishStem, dish);
+
+      const heatShield = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.024, 36), heatShieldMat);
+      heatShield.position.y = 0.098;
+      spacecraft.add(heatShield);
+
+      const backshell = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.052, 0.048, 36), whiteTpsMat);
+      backshell.position.y = 0.134;
+      spacecraft.add(backshell);
+
+      const noseCap = new THREE.Mesh(new THREE.SphereGeometry(0.024, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), darkAlloyMat);
+      noseCap.position.y = 0.158;
+      spacecraft.add(noseCap);
+
+      const engineBell = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.024, 0.034, 28, 1, true), darkAlloyMat);
+      engineBell.material.side = THREE.DoubleSide;
+      engineBell.position.y = -0.106;
+      spacecraft.add(engineBell);
+
+      const throatGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.010, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xe0f7ff })
+      );
+      throatGlow.position.y = -0.092;
+      spacecraft.add(throatGlow);
+
+      const plumeGroup = new THREE.Group();
+      plumeGroup.position.y = -0.122;
+
+      const outerPlume = new THREE.Mesh(
+        new THREE.ConeGeometry(0.034, 0.24, 24, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.48,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      outerPlume.rotation.x = Math.PI;
+      outerPlume.position.y = -0.12;
+      plumeGroup.add(outerPlume);
+
+      const innerCore = new THREE.Mesh(
+        new THREE.ConeGeometry(0.015, 0.13, 20, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      innerCore.rotation.x = Math.PI;
+      innerCore.position.y = -0.065;
+      plumeGroup.add(innerCore);
+
+      spacecraft.add(plumeGroup);
+
+      const engineLight = new THREE.PointLight(0x38bdf8, 2.8, 1.8);
+      engineLight.position.y = -0.15;
+      spacecraft.add(engineLight);
+
+      spacecraft.userData.plume = plumeGroup;
+      spacecraft.userData.engineLight = engineLight;
+      return spacecraft;
+    }
+
+    // =========================================================================
+    // STAGE 1: EARTH ORBIT REVOLUTIONS
+    // =========================================================================
+    const earthDayTex = loadSmartTex(['assets/earth_day.jpg', 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_atmos_2048.jpg'], true);
+    const earthNightTex = loadSmartTex(['assets/earth_night.jpg', 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_lights_2048.png'], true);
+    const earthSpecTex = loadSmartTex(['assets/earth_specular.jpg', 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_specular_2048.jpg'], false);
+    const earthCloudsTex = loadSmartTex(['assets/earth_clouds.png', 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_clouds_1024.png'], true);
+
+    const earthShaderMat = new THREE.ShaderMaterial({
+      uniforms: {
+        dayMap: { value: earthDayTex },
+        nightMap: { value: earthNightTex },
+        specularMap: { value: earthSpecTex },
+        sunDirection: { value: sunDir }
+      },
+      vertexShader: `
+        varying vec2 vUv; varying vec3 vWorldNormal; varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D dayMap; uniform sampler2D nightMap; uniform sampler2D specularMap; uniform vec3 sunDirection;
+        varying vec2 vUv; varying vec3 vWorldNormal; varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          vec3 L = normalize(sunDirection);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 H = normalize(L + V);
+          float ndotl = dot(N, L);
+          float dayFactor = smoothstep(-0.12, 0.18, ndotl);
+          vec3 dayColor = texture2D(dayMap, vUv).rgb;
+          vec3 nightColor = texture2D(nightMap, vUv).rgb;
+          float spec = pow(max(dot(N, H), 0.0), 36.0) * texture2D(specularMap, vUv).r * 0.65 * dayFactor;
+          vec3 cityLights = nightColor * vec3(1.35, 0.95, 0.45) * (1.0 - dayFactor) * 1.45;
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.8);
+          vec3 rimGlow = vec3(0.22, 0.58, 1.0) * fresnel * (0.25 + 0.75 * dayFactor);
+          gl_FragColor = vec4(dayColor * (max(ndotl, 0.0) * 1.15 + 0.08) + vec3(spec) + cityLights + rimGlow, 1.0);
+        }
+      `
+    });
+
+    const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 96, 96), earthShaderMat);
+    earthMesh.rotation.y = 4.2;
+    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(1.008, 64, 64), new THREE.MeshLambertMaterial({ map: earthCloudsTex, transparent: true, opacity: 0.45, depthWrite: false }));
+    const atmoMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.036, 64, 64),
+      new THREE.ShaderMaterial({
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+        vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `varying vec3 vN; void main(){ float i = pow(0.66 - dot(vN, vec3(0.,0.,1.)), 3.5); gl_FragColor = vec4(0.18, 0.56, 1.0, clamp(i*0.95,0.,1.)); }`
+      })
+    );
+    earthGroup.add(earthMesh, cloudMesh, atmoMesh);
+
+    const leoRing = createEllipticalRing(1.24, 1.24, 0x38bdf8, 0.85);
+    const meoRing = createEllipticalRing(1.92, 1.92, 0xa78bfa, 0.35);
+    const geoRing = createEllipticalRing(2.65, 2.65, 0xfb923c, 0.35);
+    const activeOrbitRing = createEllipticalRing(1.24, 1.24, 0x34d399, 0.92);
+    earthGroup.add(leoRing, meoRing, geoRing, activeOrbitRing);
+
+    const tmiPts = [];
+    for (let i = 0; i <= 100; i++) {
+      const s = i / 100;
+      const ang = s * Math.PI * 1.15;
+      const r = 1.24 + Math.pow(s, 1.75) * 4.8;
+      tmiPts.push(new THREE.Vector3(Math.cos(ang) * r, s * 0.45, Math.sin(ang) * r));
+    }
+    const tmiCurve = new THREE.CatmullRomCurve3(tmiPts);
+    const tmiLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(tmiCurve.getPoints(150)),
+      new THREE.LineDashedMaterial({ color: 0x34d399, dashSize: 0.12, gapSize: 0.06, transparent: true, opacity: 0.55 })
+    );
+    tmiLine.computeLineDistances();
+    earthGroup.add(tmiLine);
+
+    const earthSpacecraft = createOrbiterMesh();
+    earthGroup.add(earthSpacecraft);
+
+    // =========================================================================
+    // STAGE 2: MARS ORBITAL INSERTION (MOI) & ORBIT ROTATION
+    // =========================================================================
+    const marsColorTex = loadSmartTex(['assets/mars_color.jpg', 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/mars_1k_color.jpg'], true);
+    const marsGlobe = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 96, 96),
+      new THREE.MeshStandardMaterial({ map: marsColorTex, color: 0xffffff, roughness: 0.78, metalness: 0.05 })
+    );
+    const marsAtmo = new THREE.Mesh(
+      new THREE.SphereGeometry(1.035, 64, 64),
+      new THREE.ShaderMaterial({
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+        vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `varying vec3 vN; void main(){ float i = pow(0.66 - dot(vN, vec3(0.,0.,1.)), 3.4); gl_FragColor = vec4(0.95, 0.42, 0.22, clamp(i*0.85,0.,1.)); }`
+      })
+    );
+
+    const marsCaptureRing = createEllipticalRing(1.32, 1.32, 0xf43f5e, 0.90);
+    const marsEntryRing = createEllipticalRing(1.12, 1.12, 0xfb923c, 0.65);
+
+    const marsApproachCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(3.8, 0.55, -2.6),
+      new THREE.Vector3(2.4, 0.25, -1.5),
+      new THREE.Vector3(1.55, 0.06, -0.65),
+      new THREE.Vector3(1.32, 0.0, 0.0)
+    ]);
+    const marsApproachLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(marsApproachCurve.getPoints(100)),
+      new THREE.LineDashedMaterial({ color: 0xfda4af, dashSize: 0.1, gapSize: 0.05, transparent: true, opacity: 0.65 })
+    );
+    marsApproachLine.computeLineDistances();
+
+    const marsSpacecraft = createOrbiterMesh();
+    marsOrbitGroup.add(marsGlobe, marsAtmo, marsCaptureRing, marsEntryRing, marsApproachLine, marsSpacecraft);
+
+    // =========================================================================
+    // STAGE 3: MARS 2GB NASA DEM TERRAIN, ROCKS, HEATMAP & MINERAL SPECTROMETER
+    // =========================================================================
+    const regionMeta = {
+      jezero: {
+        lat: 18.38, lon: 77.58,
+        tint: 0xe6b896,
+        sub: 'Jezero Crater — Octavia E. Butler Landing Sector (NASA HiRISE) (18.38°N, 77.58°E) • NASA HiRISE 2.02m/px DTM'
+      },
+      olympus: {
+        lat: 18.65, lon: 226.20,
+        tint: 0xd48e6a,
+        sub: 'Olympus Mons Caldera (+21.9 km MOLA) (18.65°N, 226.2°E) • NASA MOLA 2GB Global DEM Tile'
+      },
+      valles: {
+        lat: -13.90, lon: 300.80,
+        tint: 0xc97e59,
+        sub: 'Valles Marineris Canyon (-7.0 km MOLA) (13.9°S, 300.8°E) • NASA MOLA 2GB Global DEM Tile'
+      },
+      gale: {
+        lat: -5.40, lon: 137.80,
+        tint: 0xdca57e,
+        sub: 'Gale Crater — Bradbury Landing & Mt. Sharp (5.4°S, 137.8°E) • NASA MOLA 2GB Global DEM Tile'
+      },
+      hellas: {
+        lat: -42.40, lon: 70.50,
+        tint: 0xebbda0,
+        sub: 'Hellas Planitia Basin (-7.1 km MOLA) (42.4°S, 70.5°E) • NASA MOLA 2GB Global DEM Tile'
+      }
+    };
+
+    const worldSize = 180;
+    let terrainMesh = null;
+    let terrainHeights = null;
+    let terrainW = 0, terrainH = 0;
+    let sensorViewMode = 'RELIEF';
+    let terrainUniforms = null;
+
+    function createHiRiseProceduralTex() {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#b8825e'; ctx.fillRect(0, 0, 1024, 1024);
+      for (let y = 0; y < 1024; y += 6) {
+        ctx.fillStyle = `rgba(92, 58, 38, ${0.14 + Math.sin(y * 0.08) * 0.06})`;
+        ctx.fillRect(0, y, 1024, 2);
+      }
+      for (let i = 0; i < 16000; i++) {
+        const s = Math.random();
+        ctx.fillStyle = s < 0.32 ? 'rgba(62, 38, 24, 0.28)' : (s < 0.72 ? 'rgba(218, 166, 124, 0.28)' : 'rgba(244, 212, 182, 0.26)');
+        ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2 + Math.random() * 4, 2 + Math.random() * 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      return tex;
+    }
+    const proceduralSurfaceTex = createHiRiseProceduralTex();
+    const surfaceTex = new THREE.TextureLoader().load('assets/mars_surface.png', (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (terrainUniforms) terrainUniforms.uMap.value = t;
+    }, undefined, () => {});
+
+    function generateSiteAppropriateDEM(site = 'jezero', lat = 18.38, lon = 77.58) {
+      const w = 150, h = 150;
+      const elevations = [];
+      const phaseSeed = (Math.abs(lat) * 0.17 + Math.abs(lon) * 0.11);
+
+      for (let r = 0; r < h; r++) {
+        const row = [];
+        for (let c = 0; c < w; c++) {
+          const nx = (c / (w - 1)) * 2 - 1;
+          const nz = (r / (h - 1)) * 2 - 1;
+          const dist = Math.hypot(nx, nz);
+          let elev = 5.0;
+
+          if (site === 'olympus') {
+            const rim = Math.exp(-Math.pow((dist - 0.58) / 0.18, 2)) * 11.5;
+            const pit = dist < 0.42 ? -3.2 * Math.cos((dist / 0.42) * Math.PI * 0.5) : 0;
+            const lavaRidges = Math.sin(nx * 18 + nz * 12) * 0.35;
+            elev = 7.0 + rim + pit + lavaRidges;
+          } else if (site === 'valles') {
+            const canyonAxis = Math.abs(nx * 0.72 + nz * 0.68 + Math.sin(nz * 2.5) * 0.14);
+            const wall = THREE.MathUtils.smoothstep(canyonAxis, 0.22, 0.58) * 13.5;
+            const floorRipple = Math.sin(nx * 20 - nz * 16) * 0.28;
+            elev = 1.5 + wall + floorRipple;
+          } else if (site === 'gale') {
+            const mtSharp = Math.exp(-Math.pow(dist / 0.32, 2)) * 12.0;
+            const craterRim = Math.exp(-Math.pow((dist - 0.88) / 0.14, 2)) * 6.5;
+            const sandRipples = Math.sin(nx * 18 + nz * 14) * 0.3;
+            elev = 3.0 + mtSharp + craterRim + sandRipples;
+          } else if (site === 'hellas') {
+            const basinBowl = Math.pow(dist, 2.5) * 5.0;
+            const dunes = Math.sin(nx * 12 + nz * 9) * 0.25 + Math.cos(nx * 16 - nz * 14) * 0.15;
+            elev = 2.0 + basinBowl + dunes;
+          } else {
+            const ridge = Math.sin((nx + phaseSeed) * 4.2) * Math.cos((nz - phaseSeed) * 3.8) * 3.1;
+            const dunes = Math.sin(nx * 16 + nz * 12) * 0.42 + Math.cos(nx * 24 - nz * 18) * 0.22;
+            const c1 = Math.hypot(nx - 0.22, nz + 0.18);
+            const crater1 = c1 < 0.26 ? -3.0 * Math.cos((c1 / 0.26) * Math.PI * 0.5) + Math.exp(-Math.pow((c1 - 0.27) / 0.06, 2)) * 1.6 : 0;
+            elev = 5.5 + ridge + dunes + crater1;
+          }
+          row.push(elev);
+        }
+        elevations.push(row);
+      }
+      return { width: w, height: h, elevations };
+    }
+
+    function getTerrainHeightAt(x, z) {
+      if (!terrainHeights || terrainW === 0) return 2.5;
+      const u = THREE.MathUtils.clamp((x + worldSize * 0.5) / worldSize, 0, 1);
+      const v = THREE.MathUtils.clamp((z + worldSize * 0.5) / worldSize, 0, 1);
+      const fx = u * (terrainW - 1), fz = v * (terrainH - 1);
+      const c0 = Math.min(terrainW - 1, Math.floor(fx));
+      const r0 = Math.min(terrainH - 1, Math.floor(fz));
+      const c1 = Math.min(terrainW - 1, c0 + 1);
+      const r1 = Math.min(terrainH - 1, r0 + 1);
+      const tx = fx - c0, tz = fz - r0;
+      const h00 = (Number(terrainHeights[r0]?.[c0]) || 2) * 0.45;
+      const h10 = (Number(terrainHeights[r0]?.[c1]) || 2) * 0.45;
+      const h01 = (Number(terrainHeights[r1]?.[c0]) || 2) * 0.45;
+      const h11 = (Number(terrainHeights[r1]?.[c1]) || 2) * 0.45;
+      return THREE.MathUtils.lerp(THREE.MathUtils.lerp(h00, h10, tx), THREE.MathUtils.lerp(h01, h11, tx), tz);
+    }
+
+    function getTerrainSlopeAt(x, z) {
+      const eps = 1.6;
+      const dx = (getTerrainHeightAt(x + eps, z) - getTerrainHeightAt(x - eps, z)) / (2 * eps);
+      const dz = (getTerrainHeightAt(x, z + eps) - getTerrainHeightAt(x, z - eps)) / (2 * eps);
+      return {
+        deg: THREE.MathUtils.radToDeg(Math.atan(Math.hypot(dx, dz))),
+        pitch: Math.atan(dz),
+        roll: -Math.atan(dx)
+      };
+    }
+
+    function scanDEMForSafeZones() {
+      const candidates = [];
+      for (let x = -64; x <= 64; x += 14) {
+        for (let z = -64; z <= 64; z += 14) {
+          const s = getTerrainSlopeAt(x, z).deg;
+          if (s < 9.5) {
+            const score = Math.max(74.0, Math.min(98.6, 98.8 - s * 3.4));
+            candidates.push({ x, z, slope: s, score });
+          }
+        }
+      }
+      candidates.sort((a, b) => a.slope - b.slope);
+      const picked = [];
+      for (const cand of candidates) {
+        if (picked.every(p => Math.hypot(p.x - cand.x, p.z - cand.z) > 25)) {
+          picked.push(cand);
+          if (picked.length === 4) break;
+        }
+      }
+      if (picked.length === 0) picked.push({ x: 0, z: 0, slope: 1.2, score: 94.0 });
+      return picked.map((p, idx) => ({
+        id: `LZ-${idx + 1}`,
+        label: `LZ-${idx + 1} (${Math.round(p.x * 2.5)}m, ${Math.round(p.z * 2.5)}m)`,
+        x: p.x,
+        z: p.z,
+        slope: p.slope,
+        score: p.score
+      }));
+    }
+
+    // Scattered Martian Boulders on Terrain
+    const rocksGroup = new THREE.Group();
+    function populateMartianRocks() {
+      while (rocksGroup.children.length > 0) rocksGroup.remove(rocksGroup.children[0]);
+      const rockGeo = new THREE.DodecahedronGeometry(0.45, 1);
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x692e16, roughness: 0.9 });
+      for (let i = 0; i < 95; i++) {
+        const rx = (Math.random() - 0.5) * 155;
+        const rz = (Math.random() - 0.5) * 155;
+        const rock = new THREE.Mesh(rockGeo, rockMat);
+        const s = 0.35 + Math.random() * 1.4;
+        rock.scale.set(s * 1.3, s * 0.7, s);
+        rock.position.set(rx, getTerrainHeightAt(rx, rz) + s * 0.14, rz);
+        rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        rocksGroup.add(rock);
+      }
+    }
+
+    const lzMarkersGroup = new THREE.Group();
+    const scannedPinsGroup = new THREE.Group();
+    const selectedTargetRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.2, 4.2, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    selectedTargetRing.rotation.x = -Math.PI / 2;
+    marsLandGroup.add(rocksGroup, lzMarkersGroup, scannedPinsGroup, selectedTargetRing);
+
+    let selectedZone = { id: 'LZ-1', label: 'LZ-1', x: -20, z: -20, slope: 1.2, score: 94.0 };
+
+    function selectSafeSite(zone, domEl) {
+      selectedZone = zone;
+      document.querySelectorAll('.lz-item').forEach(el => el.classList.remove('selected'));
+      if (domEl) domEl.classList.add('selected');
+
+      const y = getTerrainHeightAt(zone.x, zone.z);
+      selectedTargetRing.position.set(zone.x, y + 0.25, zone.z);
+
+      if (appPhase === 'MARS_LAND') {
+        document.getElementById('rev-count').textContent = zone.id;
+        document.getElementById('eng-slope').textContent = `${zone.slope.toFixed(1)}°`;
+        document.getElementById('eng-risk').textContent = zone.slope <= 6 ? 'LOW (FLAT)' : (zone.slope <= 10 ? 'MODERATE' : 'HIGH HAZARD');
+        document.getElementById('eng-dv').textContent = `${(52 + zone.slope * 4.2).toFixed(1)} m/s`;
+        document.getElementById('eng-verdict').textContent = zone.slope <= 10 ? 'CLEARED FOR LANDING' : 'HAZARD DIVERT REQ.';
+        document.getElementById('tel-score').textContent = `${Math.round(zone.score)} %`;
+        document.getElementById('verdict-box').innerHTML = `<strong>SAFE SITE LOCKED (${zone.id}):</strong> Slope ${zone.slope.toFixed(1)}°, Safety ${Math.round(zone.score)}%. Click <strong>INITIATE POWERED DESCENT</strong> or click anywhere else on Mars terrain to change target.`;
+      }
+      updateMineralSpectrometer(zone.x, zone.z, false);
+    }
+
+    function renderLandingZoneMarkers(zones) {
+      while (lzMarkersGroup.children.length > 0) lzMarkersGroup.remove(lzMarkersGroup.children[0]);
+      const listEl = document.getElementById('lz-list');
+      listEl.innerHTML = '';
+
+      zones.forEach((z, idx) => {
+        const y = getTerrainHeightAt(z.x, z.z);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.0, 32), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(z.x, y + 0.18, z.z);
+
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.5, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        pin.position.set(z.x, y + 3.8, z.z);
+        lzMarkersGroup.add(ring, pin);
+
+        const item = document.createElement('div');
+        item.className = 'lz-item' + (idx === 0 ? ' selected' : '');
+        item.innerHTML = `<span class="lz-name">${z.label}</span><span class="lz-meta">${z.slope.toFixed(2)}° • ${z.score.toFixed(1)}%</span>`;
+        item.onclick = () => {
+          selectSafeSite(z, item);
+          if (marsSimState === 'STANDBY') {
+            controls.target.set(z.x, y + 2, z.z);
+          }
+        };
+        listEl.appendChild(item);
+      });
+
+      selectSafeSite(zones[0], listEl.firstChild);
+    }
+
+    // =========================================================================
+    // LIVE PIXL / SUPERCAM MINERAL COMPOSITION ENGINE (PER POSITION & SECTOR)
+    // =========================================================================
+    const sampleHistory = [];
+    function computeMineralsAt(x, z) {
+      const site = document.getElementById('sector-select').value;
+      const h = getTerrainHeightAt(x, z);
+      const slope = getTerrainSlopeAt(x, z).deg;
+
+      const w1 = 0.5 + 0.5 * Math.sin(x * 0.09 + z * 0.07);
+      const w2 = 0.5 + 0.5 * Math.cos(x * 0.06 - z * 0.11);
+      const w3 = 0.5 + 0.5 * Math.sin((x + z) * 0.05 + h * 0.4);
+
+      let raw = [];
+      if (site === 'jezero') {
+        raw = [
+          { name: 'Smectite Clays (Phyllosilicates)', val: 26 + w1 * 18, color: '#34d399' },
+          { name: 'Magnesium Carbonates', val: 18 + w2 * 16, color: '#38bdf8' },
+          { name: 'Olivine & Basalt', val: 22 + (1 - w1) * 14, color: '#fb923c' },
+          { name: 'Hematite (Fe₂O₃)', val: 12 + w3 * 10, color: '#f87171' }
+        ];
+      } else if (site === 'olympus') {
+        raw = [
+          { name: 'Tholeiitic Basalt', val: 38 + w1 * 16, color: '#fb923c' },
+          { name: 'Pyroxene & Plagioclase', val: 24 + w2 * 14, color: '#a78bfa' },
+          { name: 'Titanomagnetite', val: 16 + w3 * 12, color: '#38bdf8' },
+          { name: 'Sulfur / Silica Glass', val: 10 + (1 - w2) * 8, color: '#facc15' }
+        ];
+      } else if (site === 'valles') {
+        raw = [
+          { name: 'Polyhydrated Sulfates', val: 30 + w1 * 18, color: '#38bdf8' },
+          { name: 'Crystalline Hematite', val: 24 + w2 * 15, color: '#f87171' },
+          { name: 'Opaline Silica', val: 18 + w3 * 12, color: '#34d399' },
+          { name: 'Basaltic Regolith', val: 16 + (1 - w1) * 10, color: '#fb923c' }
+        ];
+      } else if (site === 'gale') {
+        raw = [
+          { name: 'Calcium Sulfate (Gypsum)', val: 28 + w1 * 17, color: '#38bdf8' },
+          { name: 'Iron Oxide (Hematite)', val: 25 + w2 * 14, color: '#f87171' },
+          { name: 'Mudstone Clay Minerals', val: 20 + w3 * 14, color: '#34d399' },
+          { name: 'Manganese Oxide', val: 10 + (1 - w3) * 9, color: '#c084fc' }
+        ];
+      } else {
+        raw = [
+          { name: 'Ferric Oxide Dust', val: 32 + w1 * 16, color: '#f87171' },
+          { name: 'Magnesium Sulfates', val: 24 + w2 * 15, color: '#38bdf8' },
+          { name: 'Chloride / Perchlorate Salts', val: 16 + w3 * 11, color: '#facc15' },
+          { name: 'Pyroxene Regolith', val: 18 + (1 - w1) * 10, color: '#fb923c' }
+        ];
+      }
+
+      const sum = raw.reduce((acc, m) => acc + m.val, 0);
+      const normalized = raw.map(m => ({
+        name: m.name,
+        pct: ((m.val / sum) * 100),
+        color: m.color
+      })).sort((a, b) => b.pct - a.pct);
+
+      const waterIcePct = Math.max(1.2, Math.min(11.4, (4.2 + w2 * 4.5 - slope * 0.15))).toFixed(1);
+      return { minerals: normalized, waterIcePct };
+    }
+
+    let laserBeamTimer = 0;
+    function updateMineralSpectrometer(x, z, recordSample = false) {
+      const { minerals, waterIcePct } = computeMineralsAt(x, z);
+      const xm = (x * 2.5).toFixed(1);
+      const zm = (z * 2.5).toFixed(1);
+
+      document.getElementById('min-coords').textContent = `POS: (${xm}m, ${zm}m)`;
+      document.getElementById('min-water').textContent = `H₂O ICE: ${waterIcePct}%`;
+
+      const barsEl = document.getElementById('mineral-bars');
+      barsEl.innerHTML = minerals.map(m => `
+        <div class="min-bar-row">
+          <div class="min-bar-top">
+            <span>${m.name}</span>
+            <strong style="color:${m.color};">${m.pct.toFixed(1)}%</strong>
+          </div>
+          <div class="min-track">
+            <div class="min-fill" style="width:${m.pct.toFixed(1)}%; background:${m.color};"></div>
+          </div>
+        </div>
+      `).join('');
+
+      if (recordSample) {
+        laserBeamTimer = 0.95;
+        const y = getTerrainHeightAt(x, z);
+        const flagPole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8),
+          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        flagPole.position.set(x, y + 1.6, z);
+        const flagRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.8, 1.2, 24),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+        );
+        flagRing.rotation.x = -Math.PI / 2;
+        flagRing.position.set(x, y + 0.15, z);
+        scannedPinsGroup.add(flagPole, flagRing);
+
+        const topMin = minerals[0];
+        const secondMin = minerals[1];
+        sampleHistory.unshift(
+          `#${sampleHistory.length + 1} (${xm}m, ${zm}m): ${topMin.name.split(' ')[0]} ${topMin.pct.toFixed(1)}%, ${secondMin.name.split(' ')[0]} ${secondMin.pct.toFixed(1)}%, H₂O ${waterIcePct}%`
+        );
+        const logEl = document.getElementById('sample-log');
+        logEl.innerHTML = sampleHistory.slice(0, 6).map(s => `<div class="sample-entry">${s}</div>`).join('');
+        document.getElementById('verdict-box').innerHTML = `<strong>CORE SAMPLE #${sampleHistory.length} LOGGED:</strong> At (${xm}m, ${zm}m), SuperCam found <strong>${topMin.name} (${topMin.pct.toFixed(1)}%)</strong> &amp; ${waterIcePct}% subsurface water-ice!`;
+      }
+    }
+
+    function applySensorViewMode(mode) {
+      sensorViewMode = mode;
+      document.getElementById('btn-relief-view').classList.toggle('active', mode === 'RELIEF');
+      document.getElementById('btn-heatmap-view').classList.toggle('active', mode === 'HEATMAP');
+      document.getElementById('heatmap-legend').style.display = mode === 'HEATMAP' ? 'flex' : 'none';
+      if (terrainUniforms) {
+        terrainUniforms.uHeatmapMix.value = mode === 'HEATMAP' ? 0.58 : 0.0;
+      }
+    }
+
+    function buildTerrain(data, siteKey = 'jezero', customLat = null, customLon = null) {
+      const rows = data?.elevations || data?.elevation;
+      if (!rows || !Array.isArray(rows) || rows.length === 0) {
+        data = generateSiteAppropriateDEM(siteKey, customLat ?? 18.38, customLon ?? 77.58);
+      }
+      const grid = data.elevations || data.elevation;
+      terrainH = grid.length;
+      terrainW = grid[0].length;
+      terrainHeights = grid;
+
+      while (scannedPinsGroup.children.length > 0) scannedPinsGroup.remove(scannedPinsGroup.children[0]);
+      sampleHistory.length = 0;
+      document.getElementById('sample-log').innerHTML = '';
+
+      if (terrainMesh) marsLandGroup.remove(terrainMesh);
+      const geo = new THREE.PlaneGeometry(worldSize, worldSize, terrainW - 1, terrainH - 1);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const r = Math.floor(i / terrainW), c = i % terrainW;
+        const val = Number(terrainHeights[r]?.[c]);
+        pos.setY(i, (Number.isFinite(val) ? val : 2.0) * 0.45);
+      }
+      geo.computeVertexNormals();
+
+      const slopes = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        slopes[i] = getTerrainSlopeAt(pos.getX(i), pos.getZ(i)).deg;
+      }
+      geo.setAttribute('aSlope', new THREE.BufferAttribute(slopes, 1));
+
+      const tintHex = regionMeta[siteKey]?.tint || 0xe2b28e;
+      terrainUniforms = {
+        uMap: { value: surfaceTex.image ? surfaceTex : proceduralSurfaceTex },
+        uTint: { value: new THREE.Color(tintHex) },
+        uSunDir: { value: sunDir },
+        uHeatmapMix: { value: sensorViewMode === 'HEATMAP' ? 0.58 : 0.0 }
+      };
+
+      const terrainShaderMat = new THREE.ShaderMaterial({
+        uniforms: terrainUniforms,
+        vertexShader: `
+          attribute float aSlope;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying float vSlope;
+          void main() {
+            vUv = uv;
+            vSlope = aSlope;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform vec3 uTint;
+          uniform vec3 uSunDir;
+          uniform float uHeatmapMix;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying float vSlope;
+
+          void main() {
+            vec3 texCol = texture2D(uMap, vUv).rgb * (uTint * 1.48);
+            float diff = max(dot(normalize(vNormalW), normalize(uSunDir)), 0.0) * 1.15 + 0.58;
+            vec3 litTerrain = texCol * diff;
+
+            vec3 cSafe = vec3(0.08, 0.85, 0.48);
+            vec3 cWarn = vec3(0.98, 0.80, 0.15);
+            vec3 cHaz  = vec3(0.96, 0.25, 0.25);
+            vec3 heatCol = mix(cSafe, cWarn, smoothstep(3.5, 7.5, vSlope));
+            heatCol = mix(heatCol, cHaz, smoothstep(7.5, 11.5, vSlope));
+
+            vec3 finalCol = mix(litTerrain, litTerrain * 0.65 + heatCol * 0.55, uHeatmapMix);
+            finalCol = pow(clamp(finalCol * 1.28, 0.0, 1.0), vec3(0.84));
+            gl_FragColor = vec4(finalCol, 1.0);
+          }
+        `
+      });
+
+      terrainMesh = new THREE.Mesh(geo, terrainShaderMat);
+      marsLandGroup.add(terrainMesh);
+
+      populateMartianRocks();
+      const safeZones = scanDEMForSafeZones();
+      renderLandingZoneMarkers(safeZones);
+    }
+
+    async function loadMarsSectorOrCoords(siteKey, lat, lon, customTitle = null) {
+      const subEl = document.getElementById('region-subtitle');
+      subEl.textContent = 'Streaming NASA Planetary Elevation Tile...';
+      subEl.classList.add('streaming');
+      try {
+        const res = await fetch(`/api/terrain?site=${encodeURIComponent(siteKey)}&lat=${lat}&lon=${lon}`);
+        if (!res.ok) throw new Error('API fallback');
+        const data = await res.json();
+        buildTerrain(data, siteKey, lat, lon);
+      } catch {
+        buildTerrain(generateSiteAppropriateDEM(siteKey, lat, lon), siteKey, lat, lon);
+      } finally {
+        subEl.classList.remove('streaming');
+        subEl.textContent = customTitle || regionMeta[siteKey]?.sub || `Custom Mars Coordinates (${lat.toFixed(2)}°, ${lon.toFixed(2)}°E) • NASA MOLA 2GB DEM Tile`;
+      }
+    }
+
+    // =========================================================================
+    // EXACT DETAILED PERSEVERANCE ROVER + CINEMATIC SKY CRANE + BRIDAL CABLES + DUST
+    // =========================================================================
+    const whitePaint = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.35, metalness: 0.25 });
+    const darkChassis = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.45, metalness: 0.75 });
+    const goldFoil = new THREE.MeshStandardMaterial({ color: 0xe09026, roughness: 0.28, metalness: 0.85 });
+    const titanium = new THREE.MeshStandardMaterial({ color: 0x7c828a, roughness: 0.4, metalness: 0.8 });
+    const lensGlass = new THREE.MeshStandardMaterial({ color: 0x050a14, roughness: 0.05, metalness: 0.95 });
+
+    // 1. DETAILED PERSEVERANCE ROVER
+    const rover = new THREE.Group();
+    rover.visible = false;
+    marsLandGroup.add(rover);
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.65, 2.3), whitePaint);
+    chassis.position.y = 1.1;
+    rover.add(chassis);
+
+    const topDeck = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.1, 2.42), darkChassis);
+    topDeck.position.y = 1.46;
+    rover.add(topDeck);
+
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 1.9), goldFoil);
+    belly.position.y = 0.72;
+    rover.add(belly);
+
+    const rtgGroup = new THREE.Group();
+    rtgGroup.position.set(0, 1.42, -1.32);
+    rtgGroup.rotation.x = -0.55;
+    const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.85, 16), whitePaint);
+    rtgGroup.add(rtgCore);
+    for (let f = 0; f < 4; f++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.75, 0.03), whitePaint);
+      fin.rotation.y = (f * Math.PI) / 4;
+      rtgGroup.add(fin);
+    }
+    rover.add(rtgGroup);
+
+    const mastGroup = new THREE.Group();
+    mastGroup.position.set(-0.45, 1.5, 0.75);
+    rover.add(mastGroup);
+
+    const mastNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.95, 16), whitePaint);
+    mastNeck.position.y = 0.45;
+    mastGroup.add(mastNeck);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.98;
+    mastGroup.add(headGroup);
+
+    const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.42), whitePaint);
+    headGroup.add(headBox);
+
+    const cyclopsLens = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 20), lensGlass);
+    cyclopsLens.rotation.x = Math.PI / 2;
+    cyclopsLens.position.set(-0.1, 0.03, 0.22);
+    headGroup.add(cyclopsLens);
+
+    const mastCam1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), darkChassis);
+    mastCam1.position.set(0.12, -0.05, 0.22);
+    headGroup.add(mastCam1);
+
+    const armGroup = new THREE.Group();
+    armGroup.position.set(0.45, 1.15, 1.15);
+    rover.add(armGroup);
+
+    const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.95), goldFoil);
+    upperArm.position.set(0.05, -0.15, 0.42);
+    upperArm.rotation.x = 0.35;
+    armGroup.add(upperArm);
+
+    const turret = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), darkChassis);
+    turret.position.set(0.05, -0.25, 0.95);
+    armGroup.add(turret);
+
+    const spectrometerLaser = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.22, 1.05, 16),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85 })
+    );
+    spectrometerLaser.position.set(0.05, -0.78, 0.95);
+    spectrometerLaser.visible = false;
+    armGroup.add(spectrometerLaser);
+
+    const wheels = [];
+    const wheelCoords = [
+      [-1.12, 0.4, 1.05],  [1.12, 0.4, 1.05],
+      [-1.18, 0.4, 0.0],   [1.18, 0.4, 0.0],
+      [-1.12, 0.4, -1.05], [1.12, 0.4, -1.05]
+    ];
+
+    wheelCoords.forEach(([wx, wy, wz]) => {
+      const wheelPivot = new THREE.Group();
+      wheelPivot.position.set(wx, wy, wz);
+
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.34, 24), darkChassis);
+      tire.rotation.z = Math.PI / 2;
+      wheelPivot.add(tire);
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.36, 12), titanium);
+      hub.rotation.z = Math.PI / 2;
+      wheelPivot.add(hub);
+
+      for (let t = 0; t < 12; t++) {
+        const angle = (t / 12) * Math.PI * 2;
+        const tread = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.04), titanium);
+        tread.position.set(0, Math.sin(angle) * 0.4, Math.cos(angle) * 0.4);
+        tread.rotation.x = -angle;
+        wheelPivot.add(tread);
+      }
+
+      rover.add(wheelPivot);
+      wheels.push(wheelPivot);
+
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 10), titanium);
+      strut.position.set(wx * 0.8, wy + 0.38, wz * 0.82);
+      strut.rotation.z = wx > 0 ? 0.52 : -0.52;
+      rover.add(strut);
+    });
+
+    // 2. DETAILED SKY CRANE (DESCENT STAGE)
+    const skyCrane = new THREE.Group();
+    skyCrane.visible = false;
+    marsLandGroup.add(skyCrane);
+
+    const craneBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.55, 2.7), darkChassis);
+    skyCrane.add(craneBody);
+
+    const fuelTanks = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.65, 8), goldFoil);
+    fuelTanks.position.y = 0.1;
+    skyCrane.add(fuelTanks);
+
+    const topCone = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.25, 0.48, 16), whitePaint);
+    topCone.position.y = 0.55;
+    skyCrane.add(topCone);
+
+    const beacon1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b1f }));
+    beacon1.position.set(0, 0.82, 0);
+    skyCrane.add(beacon1);
+
+    const thrusters = [];
+    const podOffsets = [
+      [-1.55, 0,  1.55],
+      [ 1.55, 0,  1.55],
+      [-1.55, 0, -1.55],
+      [ 1.55, 0, -1.55]
+    ];
+
+    const outerFlameMat = new THREE.MeshBasicMaterial({
+      color: 0x38d9ff,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const innerCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    podOffsets.forEach(([px, py, pz]) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 0.25), titanium);
+      arm.position.set(px * 0.75, 0, pz * 0.75);
+      skyCrane.add(arm);
+
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.5, 16), darkChassis);
+      nozzle.position.set(px, -0.05, pz);
+      nozzle.rotation.z = px > 0 ? -0.18 : 0.18;
+      nozzle.rotation.x = pz > 0 ? 0.18 : -0.18;
+      skyCrane.add(nozzle);
+
+      const plumeGroup = new THREE.Group();
+      plumeGroup.position.set(px, -0.3, pz);
+      plumeGroup.rotation.z = px > 0 ? -0.18 : 0.18;
+      plumeGroup.rotation.x = pz > 0 ? 0.18 : -0.18;
+
+      const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.6, 16, 1, true), outerFlameMat);
+      outerCone.rotation.x = Math.PI;
+      outerCone.position.y = -1.8;
+      plumeGroup.add(outerCone);
+
+      const innerCone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.0, 12, 1, true), innerCoreMat);
+      innerCone.rotation.x = Math.PI;
+      innerCone.position.y = -1.0;
+      plumeGroup.add(innerCone);
+
+      skyCrane.add(plumeGroup);
+      thrusters.push(plumeGroup);
+    });
+
+    const thrusterLight = new THREE.PointLight(0x4deeea, 0, 22);
+    skyCrane.add(thrusterLight);
+
+    // 3. DYNAMIC BRIDAL CABLES
+    const cableMat = new THREE.LineBasicMaterial({ color: 0xe6e6e6, linewidth: 2 });
+    const cableAnchorOffsets = [
+      [-0.75, 1.45,  0.85],
+      [ 0.75, 1.45,  0.85],
+      [-0.75, 1.45, -0.85],
+      [ 0.75, 1.45, -0.85]
+    ];
+    const cables = cableAnchorOffsets.map(() => {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const line = new THREE.Line(geo, cableMat);
+      line.visible = false;
+      marsLandGroup.add(line);
+      return line;
+    });
+
+    // 4. MARS DUST PARTICLE SYSTEM
+    const dustCount = 450;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustVel = [];
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = 0;
+      dustPos[i * 3 + 1] = -50;
+      dustPos[i * 3 + 2] = 0;
+      dustVel.push({ x: 0, y: 0, z: 0, life: Math.random() });
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustSystem = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+      color: 0xd97d48,
+      size: 0.45,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false
+    }));
+    marsLandGroup.add(dustSystem);
+
+    // Dual Descent Curve Canvas
+    const curveCanvas = document.getElementById('curve-canvas');
+    const curveCtx = curveCanvas.getContext('2d');
+    const curvePoints = [];
+    function drawCurve() {
+      curveCtx.clearRect(0, 0, curveCanvas.width, curveCanvas.height);
+      curveCtx.strokeStyle = 'rgba(120,113,108,0.22)';
+      for (let x = 30; x < curveCanvas.width; x += 45) {
+        curveCtx.beginPath(); curveCtx.moveTo(x, 0); curveCtx.lineTo(x, curveCanvas.height); curveCtx.stroke();
+      }
+      if (curvePoints.length < 2) return;
+
+      curveCtx.strokeStyle = '#38bdf8';
+      curveCtx.lineWidth = 2;
+      curveCtx.beginPath();
+      curvePoints.forEach((pt, idx) => {
+        const px = pt.p * (curveCanvas.width - 12) + 6;
+        const py = curveCanvas.height - 6 - (pt.altNorm * (curveCanvas.height - 14));
+        if (idx === 0) curveCtx.moveTo(px, py); else curveCtx.lineTo(px, py);
+      });
+      curveCtx.stroke();
+
+      curveCtx.strokeStyle = '#fb923c';
+      curveCtx.lineWidth = 1.8;
+      curveCtx.beginPath();
+      curvePoints.forEach((pt, idx) => {
+        const px = pt.p * (curveCanvas.width - 12) + 6;
+        const py = curveCanvas.height - 6 - (pt.velNorm * (curveCanvas.height - 14));
+        if (idx === 0) curveCtx.moveTo(px, py); else curveCtx.lineTo(px, py);
+      });
+      curveCtx.stroke();
+    }
+
+    // =========================================================================
+    // 3-STAGE STATE MANAGEMENT
+    // =========================================================================
+    let appPhase = 'EARTH';
+    let marsSimState = 'STANDBY';
+    let edlSimTime = 0;
+    let cameraMode = 'ORBIT';
+    let timeWarp = 1;
+
+    let targetAltKm = 400;
+    let requiredSpirals = 3;
+    let orbitStage = 0;
+    let earthAngle = 0;
+    let totalRevs = 1;
+    let tmiProgress = 0;
+
+    let marsCaptureAltKm = 400;
+    let marsApproachProgress = 0;
+    let marsOrbitAngle = 0;
+    let marsRevs = 1;
+
+    let hydrazine = 390.0;
+    let roverPos = new THREE.Vector3();
+    let roverHeading = 0;
+    let roverSpeed = 0;
+    let touchdownScanned = false;
+    const keys = {};
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyE' && appPhase === 'MARS_LAND') {
+        const px = marsSimState === 'ROVER_DRIVE' ? roverPos.x : selectedZone.x;
+        const pz = marsSimState === 'ROVER_DRIVE' ? roverPos.z : selectedZone.z;
+        updateMineralSpectrometer(px, pz, true);
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    buildTerrain(generateSiteAppropriateDEM('jezero', 18.38, 77.58), 'jezero');
+
+    function updateEarthOrbitRing() {
+      const rPerigee = 1.15 + (targetAltKm / 1000) * 0.25;
+      const apogeeBoost = orbitStage * (1.75 / requiredSpirals);
+      const rApogee = rPerigee + apogeeBoost;
+      activeOrbitRing.geometry.dispose();
+      activeOrbitRing.geometry = createEllipticalRing(rPerigee, rApogee, 0x34d399, 0.92).geometry;
+    }
+
+    function updateTabsAndLabels() {
+      document.getElementById('tab-earth').classList.toggle('active', appPhase === 'EARTH');
+      document.getElementById('tab-mars-orbit').classList.toggle('active', appPhase === 'MARS_ORBIT');
+      document.getElementById('tab-mars-land').classList.toggle('active', appPhase === 'MARS_LAND');
+
+      document.getElementById('panel-earth').style.display = appPhase === 'EARTH' ? 'block' : 'none';
+      document.getElementById('panel-mars-orbit').style.display = appPhase === 'MARS_ORBIT' ? 'block' : 'none';
+      document.getElementById('panel-mars-land').style.display = appPhase === 'MARS_LAND' ? 'block' : 'none';
+
+      earthGroup.visible = appPhase === 'EARTH';
+      marsOrbitGroup.visible = appPhase === 'MARS_ORBIT';
+      marsLandGroup.visible = appPhase === 'MARS_LAND';
+
+      document.getElementById('lbl-leo').style.display = appPhase === 'EARTH' ? 'block' : 'none';
+      document.getElementById('lbl-meo').style.display = appPhase === 'EARTH' ? 'block' : 'none';
+      document.getElementById('lbl-geo').style.display = appPhase === 'EARTH' ? 'block' : 'none';
+      document.getElementById('lbl-craft').style.display = appPhase === 'EARTH' ? 'block' : 'none';
+
+      document.getElementById('lbl-mars-moi').style.display = appPhase === 'MARS_ORBIT' ? 'block' : 'none';
+      document.getElementById('lbl-mars-entry').style.display = appPhase === 'MARS_ORBIT' ? 'block' : 'none';
+      document.getElementById('lbl-mars-craft').style.display = appPhase === 'MARS_ORBIT' ? 'block' : 'none';
+    }
+
+    function switchToEarthPhase() {
+      appPhase = 'EARTH';
+      updateTabsAndLabels();
+      document.getElementById('region-subtitle').textContent = 'Stage 1: Earth Orbit Revolutions → Stage 2: Mars Orbital Insertion & Rotation → Stage 3: NASA DEM Safe Spot EDL';
+      document.getElementById('top-status').textContent = 'STAGE 1: EARTH ORBIT REVOLUTIONS';
+
+      scene.background = new THREE.Color(0x03050a);
+      scene.fog = null;
+      controls.enabled = true;
+      controls.target.set(0, 0, 0);
+      camera.position.set(0.4, 2.2, 4.1);
+    }
+
+    function switchToMarsOrbitPhase(fromTmi = false) {
+      appPhase = 'MARS_ORBIT';
+      updateTabsAndLabels();
+      if (fromTmi) {
+        marsApproachProgress = 0;
+        marsOrbitAngle = 0;
+        marsRevs = 1;
+      }
+      document.getElementById('region-subtitle').textContent = 'Stage 2: Mars Orbital Insertion (MOI) & Planetary Capture Orbit Rotation (400 km)';
+      document.getElementById('top-status').textContent = 'STAGE 2: ORBITING MARS (MOI CAPTURED)';
+      document.getElementById('eng-verdict').textContent = 'IN MARS ORBIT';
+      document.getElementById('verdict-box').innerHTML = '<strong>STAGE 2 ACTIVE:</strong> Spacecraft captured into Mars orbit &amp; scanning surface. Next, open Mars Terrain to choose your exact Safe Landing Spot.';
+
+      scene.background = new THREE.Color(0x080304);
+      scene.fog = null;
+      controls.enabled = true;
+      controls.target.set(0, 0, 0);
+      camera.position.set(0.3, 1.9, 3.4);
+    }
+
+    // ALWAYS OPENS SITE SELECTION SCREEN FIRST (SO USER CAN CHOOSE LANDING SPOT)
+    function switchToMarsLandingPhase() {
+      appPhase = 'MARS_LAND';
+      marsSimState = 'STANDBY';
+      updateTabsAndLabels();
+
+      const key = document.getElementById('sector-select').value;
+      document.getElementById('rev-label').textContent = 'SELECT SAFE LANDING ZONE';
+      document.getElementById('rev-sub').textContent = key.toUpperCase() + ' SECTOR';
+      document.getElementById('rev-count').textContent = selectedZone.id;
+      document.getElementById('region-subtitle').textContent = regionMeta[key]?.sub || 'NASA MOLA 2GB Elevation Tile';
+
+      scene.background = new THREE.Color(0x2b1911);
+      scene.fog = new THREE.FogExp2(0x3a2217, 0.00085);
+
+      rover.visible = false;
+      skyCrane.visible = false;
+      cables.forEach(c => c.visible = false);
+
+      cameraMode = 'ORBIT';
+      controls.enabled = true;
+      controls.target.set(0, 4, 0);
+      camera.position.set(0, 88, 128);
+      document.getElementById('btn-orbit-cam').classList.add('active-cyan');
+      document.getElementById('btn-chase-cam').classList.remove('active-cyan');
+
+      selectSafeSite(selectedZone, document.querySelector('.lz-item'));
+      document.getElementById('top-status').textContent = 'CHOOSE SAFE LANDING ZONE ON MARS TERRAIN';
+      document.getElementById('verdict-box').innerHTML = `<strong>CHOOSE LANDING SPOT:</strong> Click any <strong>Green Safe Zone (LZ-1 to LZ-4)</strong> or click anywhere on the <strong>3D Mars Terrain</strong> to place your Blue Target Ring, then press <strong>INITIATE POWERED DESCENT</strong>.`;
+    }
+
+    function startPoweredDescent(isAutoDemo = false) {
+      if (isAutoDemo) {
+        const firstItem = document.querySelector('.lz-item');
+        if (firstItem) firstItem.click();
+      }
+      marsSimState = 'DESCENDING';
+      edlSimTime = 0;
+      hydrazine = 390.0;
+      touchdownScanned = false;
+      curvePoints.length = 0;
+
+      const groundY = getTerrainHeightAt(selectedZone.x, selectedZone.z);
+      rover.visible = true;
+      rover.position.set(selectedZone.x, groundY + 14.0, selectedZone.z);
+      rover.rotation.set(0, 0, 0);
+
+      skyCrane.visible = true;
+      skyCrane.position.set(selectedZone.x, groundY + 18.5, selectedZone.z);
+      skyCrane.rotation.set(0, 0, 0);
+
+      cables.forEach(c => c.visible = true);
+
+      cameraMode = 'CHASE';
+      controls.enabled = false;
+      document.getElementById('btn-orbit-cam').classList.remove('active-cyan');
+      document.getElementById('btn-chase-cam').classList.add('active-cyan');
+      document.getElementById('top-status').textContent = 'PHASE 1: SKY CRANE DESCENT';
+    }
+
+    // CLICK ANYWHERE ON 3D MARS TERRAIN TO CHOOSE CUSTOM LANDING SPOT
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || appPhase !== 'MARS_LAND' || marsSimState !== 'STANDBY' || !terrainMesh) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(terrainMesh);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        const slope = getTerrainSlopeAt(pt.x, pt.z).deg;
+        const score = Math.max(45, Math.min(98.5, 98 - slope * 2.1));
+        selectSafeSite({
+          id: `CUSTOM (${Math.round(pt.x * 2.5)}m, ${Math.round(pt.z * 2.5)}m)`,
+          label: 'Custom Pin',
+          x: pt.x,
+          z: pt.z,
+          slope,
+          score
+        }, null);
+      }
+    });
+
+    // Event Listeners
+    document.getElementById('tab-earth').onclick = () => switchToEarthPhase();
+    document.getElementById('tab-mars-orbit').onclick = () => switchToMarsOrbitPhase(true);
+    document.getElementById('tab-mars-land').onclick = () => switchToMarsLandingPhase();
+
+    document.getElementById('btn-jump-mars-orbit').onclick = () => switchToMarsOrbitPhase(true);
+    document.getElementById('btn-deorbit-now').onclick = () => switchToMarsLandingPhase();
+
+    document.getElementById('btn-warp').onclick = (e) => {
+      timeWarp = timeWarp === 1 ? 3 : (timeWarp === 3 ? 6 : 1);
+      e.target.textContent = `SPEED: ${timeWarp}x`;
+    };
+
+    document.getElementById('inp-alt').oninput = (e) => {
+      targetAltKm = parseInt(e.target.value, 10);
+      document.getElementById('val-alt').textContent = `${targetAltKm} km`;
+      updateEarthOrbitRing();
+    };
+    document.getElementById('inp-revs').oninput = (e) => {
+      requiredSpirals = parseInt(e.target.value, 10);
+      document.getElementById('val-revs').textContent = `${requiredSpirals} Orbits`;
+      updateEarthOrbitRing();
+    };
+    document.getElementById('btn-apogee-burn').onclick = () => {
+      if (orbitStage < requiredSpirals) { orbitStage++; updateEarthOrbitRing(); }
+    };
+    document.getElementById('btn-tmi-now').onclick = () => {
+      orbitStage = requiredSpirals + 1;
+      tmiProgress = 0;
+    };
+
+    document.getElementById('inp-mars-alt').oninput = (e) => {
+      marsCaptureAltKm = parseInt(e.target.value, 10);
+      document.getElementById('val-mars-alt').textContent = `${marsCaptureAltKm} km`;
+      document.getElementById('lbl-mars-moi').textContent = `MARS CAPTURE ORBIT (${marsCaptureAltKm} km)`;
+    };
+
+    document.getElementById('sector-select').onchange = (e) => {
+      const key = e.target.value;
+      const meta = regionMeta[key];
+      document.getElementById('inp-lat').value = meta.lat;
+      document.getElementById('inp-lon').value = meta.lon;
+      document.getElementById('rev-sub').textContent = key.toUpperCase() + ' SECTOR';
+      if (marsSimState !== 'STANDBY') switchToMarsLandingPhase();
+      loadMarsSectorOrCoords(key, meta.lat, meta.lon, meta.sub);
+    };
+
+    document.getElementById('btn-coord-go').onclick = () => {
+      const lat = parseFloat(document.getElementById('inp-lat').value) || 18.38;
+      const lon = parseFloat(document.getElementById('inp-lon').value) || 77.58;
+      document.getElementById('rev-sub').textContent = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+      if (marsSimState !== 'STANDBY') switchToMarsLandingPhase();
+      loadMarsSectorOrCoords('custom', lat, lon, `NASA MOLA 2GB Elevation Tile (${lat.toFixed(2)}°, ${lon.toFixed(2)}°E)`);
+    };
+
+    document.getElementById('btn-relief-view').onclick = () => applySensorViewMode('RELIEF');
+    document.getElementById('btn-heatmap-view').onclick = () => applySensorViewMode('HEATMAP');
+
+    document.getElementById('btn-orbit-cam').onclick = () => {
+      cameraMode = 'ORBIT';
+      controls.enabled = true;
+      if (marsSimState === 'ROVER_DRIVE' || marsSimState === 'DESCENDING') controls.target.copy(rover.position);
+      document.getElementById('btn-orbit-cam').classList.add('active-cyan');
+      document.getElementById('btn-chase-cam').classList.remove('active-cyan');
+    };
+    document.getElementById('btn-chase-cam').onclick = () => {
+      cameraMode = 'CHASE';
+      controls.enabled = false;
+      document.getElementById('btn-chase-cam').classList.add('active-cyan');
+      document.getElementById('btn-orbit-cam').classList.remove('active-cyan');
+    };
+    document.getElementById('inp-wind').oninput = (e) => {
+      document.getElementById('wind-val').textContent = `${parseFloat(e.target.value).toFixed(1)} m/s`;
+    };
+    document.getElementById('btn-auto-demo').onclick = () => startPoweredDescent(true);
+    document.getElementById('btn-scan-mineral').onclick = () => {
+      const px = marsSimState === 'ROVER_DRIVE' ? roverPos.x : selectedZone.x;
+      const pz = marsSimState === 'ROVER_DRIVE' ? roverPos.z : selectedZone.z;
+      updateMineralSpectrometer(px, pz, true);
+    };
+    document.getElementById('btn-launch').onclick = () => startPoweredDescent(false);
+    document.getElementById('btn-reset-mars').onclick = () => switchToMarsLandingPhase();
+
+    function updateScreenLabel(id, worldVec) {
+      const el = document.getElementById(id);
+      if (el.style.display === 'none') return;
+      const v = worldVec.clone().project(camera);
+      if (v.z > 1) { el.style.opacity = '0'; return; }
+      el.style.opacity = '1';
+      el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+      el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+    }
+
+    function updateSpacecraftThruster(spacecraft, thrustFactor = 1.0) {
+      if (spacecraft.userData.plume) {
+        const flicker = (0.85 + Math.random() * 0.35) * thrustFactor;
+        spacecraft.userData.plume.scale.set(
+          0.95 + Math.random() * 0.1,
+          flicker,
+          0.95 + Math.random() * 0.1
+        );
+        spacecraft.userData.engineLight.intensity = (2.5 + Math.random() * 1.5) * thrustFactor;
+      }
+    }
+
+    const MU_EARTH = 398600.44;
+    const R_EARTH = 6371.0;
+
+    // Main Animation Loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, clock.getDelta());
+      const dt = rawDt * timeWarp;
+      const elapsed = clock.getElapsedTime();
+
+      if (appPhase === 'EARTH') {
+        earthMesh.rotation.y += 0.03 * dt;
+        cloudMesh.rotation.y += 0.045 * dt;
+
+        const rPerigee = 1.15 + (targetAltKm / 1000) * 0.25;
+        const apogeeBoost = Math.min(orbitStage, requiredSpirals) * (1.75 / requiredSpirals);
+        const rApogee = rPerigee + apogeeBoost;
+
+        if (orbitStage <= requiredSpirals) {
+          const a = (rPerigee + rApogee) * 0.5;
+          const c = a - rPerigee;
+          const b = Math.sqrt(Math.max(0.01, a * a - c * c));
+          const curX = Math.cos(earthAngle) * a - c;
+          const curZ = Math.sin(earthAngle) * b;
+          const distFromEarth = Math.hypot(curX, curZ);
+
+          const prevAngle = earthAngle;
+          earthAngle += dt * (0.95 / Math.pow(distFromEarth, 1.3));
+
+          if (Math.floor(earthAngle / (Math.PI * 2)) > Math.floor(prevAngle / (Math.PI * 2))) {
+            totalRevs++;
+            if (!document.getElementById('chk-hold-earth').checked) {
+              orbitStage++;
+              if (orbitStage <= requiredSpirals) updateEarthOrbitRing();
+              else tmiProgress = 0;
+            }
+          }
+
+          if (orbitStage <= requiredSpirals) {
+            const x = Math.cos(earthAngle) * a - c;
+            const z = Math.sin(earthAngle) * b;
+            earthSpacecraft.position.set(x, 0, z);
+            const tangent = new THREE.Vector3(-Math.sin(earthAngle) * a, 0, Math.cos(earthAngle) * b).normalize();
+            earthSpacecraft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+            updateSpacecraftThruster(earthSpacecraft, 0.72);
+
+            const perigeeKm = targetAltKm;
+            const apogeeKm = Math.round(targetAltKm + orbitStage * (36000 / requiredSpirals));
+            const curAltKm = Math.round(perigeeKm + ((distFromEarth - rPerigee) / Math.max(0.01, rApogee - rPerigee || 1)) * (apogeeKm - perigeeKm));
+            const vVisViva = Math.sqrt(Math.max(1.0, MU_EARTH * (2 / (R_EARTH + curAltKm) - 1 / (R_EARTH + (perigeeKm + apogeeKm) * 0.5))));
+
+            document.getElementById('rev-label').textContent = 'EARTH ORBIT REVOLUTIONS';
+            document.getElementById('rev-sub').textContent = orbitStage === 0 ? 'LEO PARKING ORBIT' : `ORBIT-RAISING STAGE ${orbitStage}/${requiredSpirals}`;
+            document.getElementById('rev-count').textContent = `REV ${totalRevs}`;
+            document.getElementById('tel-alt').textContent = `${curAltKm.toLocaleString()} km`;
+            document.getElementById('tel-vel').textContent = `${vVisViva.toFixed(2)} km/s`;
+            document.getElementById('tel-fuel').textContent = `${(92.4 - orbitStage * 9.5).toFixed(1)} %`;
+          }
+        } else {
+          tmiProgress += dt * 0.28;
+          const clampedTmi = Math.min(1.0, tmiProgress);
+          earthSpacecraft.position.copy(tmiCurve.getPointAt(clampedTmi));
+          earthSpacecraft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmiCurve.getTangentAt(clampedTmi));
+          updateSpacecraftThruster(earthSpacecraft, 1.35);
+
+          document.getElementById('rev-count').textContent = 'TMI CRUISE';
+          document.getElementById('rev-sub').textContent = 'TRANSFERRING TO MARS...';
+          if (tmiProgress >= 1.0) {
+            switchToMarsOrbitPhase(true);
+          }
+        }
+
+        updateScreenLabel('lbl-leo', new THREE.Vector3(1.24, 0, 0));
+        updateScreenLabel('lbl-meo', new THREE.Vector3(-1.92, 0, 0));
+        updateScreenLabel('lbl-geo', new THREE.Vector3(0, 0, 2.65));
+        updateScreenLabel('lbl-craft', earthSpacecraft.position.clone().add(new THREE.Vector3(0, 0.34, 0)));
+      }
+      else if (appPhase === 'MARS_ORBIT') {
+        marsGlobe.rotation.y += 0.04 * dt;
+
+        if (marsApproachProgress < 1.0) {
+          marsApproachProgress = Math.min(1.0, marsApproachProgress + dt * 0.42);
+          marsSpacecraft.position.copy(marsApproachCurve.getPointAt(marsApproachProgress));
+          marsSpacecraft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), marsApproachCurve.getTangentAt(marsApproachProgress));
+          updateSpacecraftThruster(marsSpacecraft, 1.3);
+
+          document.getElementById('rev-label').textContent = 'MARS ORBITAL INSERTION';
+          document.getElementById('rev-sub').textContent = 'MOI RETRO-BURN IN PROGRESS';
+          document.getElementById('rev-count').textContent = 'MOI BURN';
+          document.getElementById('tel-alt').textContent = `${Math.round(4500 - marsApproachProgress * (4500 - marsCaptureAltKm))} km`;
+          document.getElementById('tel-vel').textContent = `${(5.4 - marsApproachProgress * 2.04).toFixed(2)} km/s`;
+        } else {
+          const prevAngle = marsOrbitAngle;
+          marsOrbitAngle += dt * 1.05;
+          if (Math.floor(marsOrbitAngle / (Math.PI * 2)) > Math.floor(prevAngle / (Math.PI * 2))) {
+            marsRevs++;
+            // AFTER 2 REVOLUTIONS, OPENS SITE SELECTION SCREEN (NOT AUTO-DROP)
+            if (!document.getElementById('chk-hold-mars').checked &&
+                document.getElementById('chk-auto-deorbit').checked &&
+                marsRevs > 2) {
+              switchToMarsLandingPhase();
+              return;
+            }
+          }
+
+          const rMars = 1.22 + (marsCaptureAltKm / 1000) * 0.25;
+          const mx = Math.cos(marsOrbitAngle) * rMars;
+          const mz = Math.sin(marsOrbitAngle) * rMars;
+          marsSpacecraft.position.set(mx, 0, mz);
+          const tangent = new THREE.Vector3(-Math.sin(marsOrbitAngle), 0, Math.cos(marsOrbitAngle)).normalize();
+          marsSpacecraft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+          updateSpacecraftThruster(marsSpacecraft, 0.35);
+
+          document.getElementById('rev-label').textContent = 'MARS CAPTURE ORBIT REVS';
+          document.getElementById('rev-sub').textContent = `REVOLVING AROUND MARS (${marsCaptureAltKm} km)`;
+          document.getElementById('rev-count').textContent = `MARS REV ${marsRevs}`;
+          document.getElementById('tel-alt').textContent = `${marsCaptureAltKm} km`;
+          document.getElementById('tel-vel').textContent = '3.36 km/s';
+        }
+
+        const rMarsLabel = 1.22 + (marsCaptureAltKm / 1000) * 0.25;
+        updateScreenLabel('lbl-mars-moi', new THREE.Vector3(rMarsLabel, 0, 0));
+        updateScreenLabel('lbl-mars-entry', new THREE.Vector3(-1.12, 0, 0));
+        updateScreenLabel('lbl-mars-craft', marsSpacecraft.position.clone().add(new THREE.Vector3(0, 0.32, 0)));
+      }
+      else if (appPhase === 'MARS_LAND') {
+        // Pulse target ring so selected landing site is super visible
+        selectedTargetRing.scale.setScalar(1.0 + Math.sin(elapsed * 4.5) * 0.08);
+
+        if (laserBeamTimer > 0 && spectrometerLaser) {
+          laserBeamTimer -= rawDt;
+          spectrometerLaser.visible = true;
+          spectrometerLaser.material.opacity = 0.45 + Math.sin(elapsed * 60) * 0.4;
+          if (laserBeamTimer <= 0) spectrometerLaser.visible = false;
+        }
+
+        let thrustPower = 0.85;
+        let dustIntensity = 0;
+
+        if (marsSimState === 'DESCENDING') {
+          edlSimTime += rawDt;
+          const groundY = getTerrainHeightAt(selectedZone.x, selectedZone.z);
+
+          if (edlSimTime < 6.5) {
+            document.getElementById('top-status').textContent = 'PHASE 1: SKY CRANE DESCENT';
+            const progress = edlSimTime / 6.5;
+            const ease = 1 - Math.pow(1 - progress, 2.3);
+            const roverRelY = 14.0 * (1 - ease);
+
+            rover.position.set(selectedZone.x, groundY + roverRelY, selectedZone.z);
+            rover.rotation.z = Math.sin(edlSimTime * 2.5) * 0.035 * (1 - progress);
+            rover.rotation.x = Math.cos(edlSimTime * 2.1) * 0.03 * (1 - progress);
+
+            skyCrane.position.set(selectedZone.x, groundY + roverRelY + 4.3, selectedZone.z);
+            skyCrane.rotation.z = Math.sin(edlSimTime * 2.8) * 0.04 * (1 - progress);
+
+            thrustPower = 0.75 + Math.sin(edlSimTime * 35) * 0.15;
+            dustIntensity = Math.max(0, 1 - roverRelY / 7.5);
+            hydrazine = Math.max(120, 390 - progress * 220);
+
+            document.getElementById('tel-alt').textContent = `${roverRelY.toFixed(1)} m`;
+            document.getElementById('tel-vel').textContent = `${Math.max(0.8, (1 - progress) * 28.0).toFixed(1)} m/s`;
+            document.getElementById('tel-thr').textContent = `${Math.round(thrustPower * 100)} %`;
+            document.getElementById('tel-fuel').textContent = `${hydrazine.toFixed(1)} kg`;
+
+            curvePoints.push({ p: progress, altNorm: roverRelY / 14.0, velNorm: Math.max(0.03, 1 - progress) });
+            drawCurve();
+          }
+          else if (edlSimTime < 7.5) {
+            document.getElementById('top-status').textContent = 'PHASE 2: TOUCHDOWN! CABLES CUT';
+            const t = edlSimTime - 6.5;
+            rover.position.set(selectedZone.x, groundY - Math.sin(t * Math.PI) * 0.08, selectedZone.z);
+            rover.rotation.set(0, 0, 0);
+
+            if (edlSimTime > 6.8) {
+              cables.forEach(c => c.visible = false);
+              if (!touchdownScanned) {
+                touchdownScanned = true;
+                updateMineralSpectrometer(selectedZone.x, selectedZone.z, true);
+              }
+            }
+
+            skyCrane.position.set(selectedZone.x, groundY + 4.3 + t * 0.4, selectedZone.z);
+            thrustPower = 1.0;
+            dustIntensity = 1.0;
+            document.getElementById('tel-alt').textContent = '0.0 m';
+            document.getElementById('tel-thr').textContent = '100 %';
+          }
+          else if (edlSimTime < 11.2) {
+            document.getElementById('top-status').textContent = 'PHASE 3: SKY CRANE FLYAWAY';
+            const t = edlSimTime - 7.5;
+            rover.position.set(selectedZone.x, groundY, selectedZone.z);
+
+            skyCrane.rotation.z = -Math.min(0.42, t * 0.28);
+            skyCrane.position.x = selectedZone.x + Math.pow(t, 2.1) * 2.2;
+            skyCrane.position.y = groundY + 4.7 + Math.pow(t, 2.2) * 3.5;
+
+            thrustPower = 1.15;
+            dustIntensity = Math.max(0, 1 - t * 0.45);
+            document.getElementById('tel-thr').textContent = '100 % (MAX)';
+          }
+          else {
+            marsSimState = 'ROVER_DRIVE';
+            skyCrane.visible = false;
+            thrusterLight.intensity = 0;
+            roverPos.set(selectedZone.x, groundY, selectedZone.z);
+            roverHeading = 0;
+            roverSpeed = 0;
+            document.getElementById('top-status').textContent = 'PHASE 4: ROVER EXPLORING MARS';
+            document.getElementById('tel-thr').textContent = '0 % (OFFLINE)';
+            document.getElementById('verdict-box').innerHTML = `<strong>TOUCHDOWN &amp; FLYAWAY COMPLETE:</strong> Use <strong>W A S D / Arrows</strong> to drive Perseverance Rover &amp; press <strong>[E]</strong> to fire SuperCam laser and log minerals!`;
+          }
+
+          if (edlSimTime < 11.2) {
+            skyCrane.visible = true;
+            thrusterLight.intensity = 3.5 + Math.random() * 2.0;
+            thrusters.forEach(plume => {
+              const flicker = thrustPower * (0.85 + Math.random() * 0.35);
+              plume.scale.set(0.9 + Math.random() * 0.2, flicker, 0.9 + Math.random() * 0.2);
+            });
+          }
+
+          if (cables[0].visible) {
+            cableAnchorOffsets.forEach(([ox, oy, oz], idx) => {
+              const start = new THREE.Vector3(ox * 1.2, -0.25, oz * 1.2).applyMatrix4(skyCrane.matrixWorld);
+              const end = new THREE.Vector3(ox, oy, oz).applyMatrix4(rover.matrixWorld);
+              cables[idx].geometry.setFromPoints([start, end]);
+            });
+          }
+
+          if (cameraMode === 'CHASE') {
+            const camAngle = edlSimTime * 0.14;
+            const desiredCam = new THREE.Vector3(
+              rover.position.x + Math.cos(camAngle) * 11.5,
+              rover.position.y + 5.2,
+              rover.position.z + Math.sin(camAngle) * 11.5
+            );
+            camera.position.lerp(desiredCam, 0.08);
+            camera.lookAt(rover.position.x, rover.position.y + 1.8, rover.position.z);
+          }
+        }
+        else if (marsSimState === 'ROVER_DRIVE') {
+          const accel = 15.0, maxSpd = 12.0, turnRate = 1.75;
+          if (keys['KeyW'] || keys['ArrowUp']) roverSpeed = Math.min(maxSpd, roverSpeed + accel * rawDt);
+          else if (keys['KeyS'] || keys['ArrowDown']) roverSpeed = Math.max(-maxSpd * 0.6, roverSpeed - accel * rawDt);
+          else roverSpeed *= Math.pow(0.08, rawDt);
+
+          if (Math.abs(roverSpeed) > 0.05) {
+            const sign = roverSpeed >= 0 ? 1 : -1;
+            if (keys['KeyA'] || keys['ArrowLeft']) roverHeading += turnRate * rawDt * sign;
+            if (keys['KeyD'] || keys['ArrowRight']) roverHeading -= turnRate * rawDt * sign;
+          }
+
+          const step = roverSpeed * rawDt;
+          roverPos.x = THREE.MathUtils.clamp(roverPos.x + Math.sin(roverHeading) * step, -84, 84);
+          roverPos.z = THREE.MathUtils.clamp(roverPos.z + Math.cos(roverHeading) * step, -84, 84);
+          roverPos.y = getTerrainHeightAt(roverPos.x, roverPos.z);
+
+          const slopeInfo = getTerrainSlopeAt(roverPos.x, roverPos.z);
+          rover.position.copy(roverPos);
+          rover.rotation.order = 'YXZ';
+          rover.rotation.y = roverHeading;
+          rover.rotation.x = THREE.MathUtils.lerp(rover.rotation.x, slopeInfo.pitch, 0.2);
+          rover.rotation.z = THREE.MathUtils.lerp(rover.rotation.z, slopeInfo.roll, 0.2);
+
+          if (Math.abs(roverSpeed) > 0.05) {
+            wheels.forEach(w => w.rotation.x += (roverSpeed / 0.4) * rawDt);
+          }
+          headGroup.rotation.y = Math.sin(elapsed * 1.2) * 0.55;
+          armGroup.rotation.x = Math.sin(elapsed * 0.9) * 0.08;
+
+          updateMineralSpectrometer(roverPos.x, roverPos.z, false);
+
+          document.getElementById('tel-vel').textContent = `${Math.abs(roverSpeed).toFixed(1)} m/s`;
+          document.getElementById('tel-att').textContent = `${THREE.MathUtils.radToDeg(slopeInfo.pitch).toFixed(1)}° / ${THREE.MathUtils.radToDeg(slopeInfo.roll).toFixed(1)}°`;
+          document.getElementById('eng-slope').textContent = `${slopeInfo.deg.toFixed(1)}°`;
+
+          if (cameraMode === 'CHASE') {
+            const desiredCam = new THREE.Vector3(
+              roverPos.x - Math.sin(roverHeading) * 9.5,
+              roverPos.y + 4.2,
+              roverPos.z - Math.cos(roverHeading) * 9.5
+            );
+            camera.position.lerp(desiredCam, 0.14);
+            camera.lookAt(roverPos.x, roverPos.y + 1.4, roverPos.z);
+          }
+        }
+
+        // Update 450 Swirling Martian Dust Particles
+        const positions = dustGeo.attributes.position.array;
+        const groundAtCrane = getTerrainHeightAt(skyCrane.position.x, skyCrane.position.z);
+        for (let i = 0; i < dustCount; i++) {
+          const v = dustVel[i];
+          v.life += rawDt * 1.4;
+          if (v.life > 1) {
+            v.life = 0;
+            if (dustIntensity > 0.05) {
+              const angle = Math.random() * Math.PI * 2;
+              const r = 0.5 + Math.random() * 2.2;
+              positions[i * 3] = skyCrane.position.x + Math.cos(angle) * r;
+              positions[i * 3 + 1] = groundAtCrane + 0.2;
+              positions[i * 3 + 2] = skyCrane.position.z + Math.sin(angle) * r;
+
+              const speed = (3.5 + Math.random() * 5.5) * dustIntensity;
+              v.x = Math.cos(angle) * speed;
+              v.y = 0.6 + Math.random() * 1.8 * dustIntensity;
+              v.z = Math.sin(angle) * speed;
+            } else {
+              positions[i * 3 + 1] = -50;
+            }
+          } else if (positions[i * 3 + 1] > -20) {
+            positions[i * 3] += v.x * rawDt;
+            positions[i * 3 + 1] += v.y * rawDt;
+            positions[i * 3 + 2] += v.z * rawDt;
+            v.y -= 1.2 * rawDt;
+          }
+        }
+        dustGeo.attributes.position.needsUpdate = true;
+      }
+
+      if (controls.enabled) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    loadMarsSectorOrCoords('jezero', 18.38, 77.58, regionMeta.jezero.sub);
+    switchToEarthPhase();
+    animate();
+  </script>
+</body>
+</html>
